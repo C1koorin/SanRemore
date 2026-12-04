@@ -97,6 +97,18 @@ static int __init parse_e404_args(char *str)
 }
 early_param("e404_args", parse_e404_args);
 
+/* SanREmore profile id from cmdline: sanre_prof=1 (Daily), 2 (Balance), other = Gaming */
+unsigned int sanre_prof;
+EXPORT_SYMBOL(sanre_prof);
+
+static int __init parse_sanre_prof(char *str)
+{
+	if (kstrtouint(str, 10, &sanre_prof))
+		sanre_prof = 0;
+	return 1;
+}
+__setup("sanre_prof=", parse_sanre_prof);
+
 bool e404_comm_blocked(const char *comm)
 {
     int i;

@@ -682,9 +682,17 @@ static int setup_volt_dependency_tbl(uint32_t *votes,
 			}
 		}
 
-		/* If we did not find a matching VLVL level then abort */
-		if (!found_match)
-			return -EINVAL;
+		/*
+		 * If the requested VLVL is above the highest level RPMh
+		 * exposes (e.g. an overclock OPP), clamp to the top level
+		 * instead of failing GMU probe.
+		 */
+		if (!found_match) {
+			if (!pri_rail->num)
+				return -EINVAL;
+			k = pri_rail->num - 1;
+			cur_vlvl = pri_rail->val[k];
+		}
 
 		/*
 		 * Look for a secondary rail index whose VLVL value
@@ -742,7 +750,8 @@ static int rpmh_arc_votes_init(struct kgsl_device *device,
 		return -EINVAL;
 	}
 
-	if (num_freqs > pri_rail->num) {
+	if (num_freqs > ((type == GPU_ARC_VOTE) ?
+			MAX_GX_LEVELS : MAX_CX_LEVELS)) {
 		dev_err(&gmu->pdev->dev,
 			"%s defined more DCVS levels than RPMh can support\n",
 			debug_strs[type]);

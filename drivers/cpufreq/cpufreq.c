@@ -2342,6 +2342,15 @@ static int cpufreq_set_policy(struct cpufreq_policy *policy,
 	blocking_notifier_call_chain(&cpufreq_policy_notifier_list,
 			CPUFREQ_INCOMPATIBLE, new_policy);
 
+	/* Sanciko: per-cluster minimum frequency floor (kHz) */
+	{
+		unsigned int floor = new_policy->cpu >= 7 ? 825600 :
+				     new_policy->cpu >= 4 ? 710400 : 300000;
+
+		if (new_policy->min < floor && floor <= new_policy->max)
+			new_policy->min = floor;
+	}
+
 	/*
 	 * verify the cpu speed can be set within this limit, which might be
 	 * different to the first one

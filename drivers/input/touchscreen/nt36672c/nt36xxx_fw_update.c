@@ -334,6 +334,8 @@ Description:
 return:
 	Executive outcomes. 0---succeed. -1,-22---failed.
 *******************************************************/
+static bool fw_loaded_once;
+
 static int32_t update_firmware_request(const char *filename)
 {
 	uint8_t retry = 0;
@@ -351,11 +353,21 @@ static int32_t update_firmware_request(const char *filename)
 	while (1) {
 		pr_info("[NVT-ts-spi] %s: filename is %s\n", __func__, filename);
 
-		ret = request_firmware(&fw_entry, filename, &ts->client->dev);
+		/*
+		 * After the first successful load never use the usermode helper
+		 * fallback: it can block 60 s per try (x3) while ts->lock is held
+		 * in the display blank/unblank path, which stalls the display
+		 * thread and freezes the UI. Fail fast instead.
+		 */
+		if (fw_loaded_once)
+			ret = request_firmware_direct(&fw_entry, filename, &ts->client->dev);
+		else
+			ret = request_firmware(&fw_entry, filename, &ts->client->dev);
 		if (ret) {
 			NVT_ERR("firmware load failed, ret=%d\n", ret);
 			goto request_fail;
 		}
+		fw_loaded_once = true;
 
 		/* check FW need to write size */
 		if (nvt_get_fw_need_write_size(fw_entry)) {

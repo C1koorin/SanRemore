@@ -46,4 +46,6 @@ extern int lyb_touch_tolerance;
 extern int lyb_touch_edge;
 extern int lyb_touch_resist_rf;
 
+extern unsigned int sanre_prof;
+
 #endif /* _E404_ATTRIBUTES_H */

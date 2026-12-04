@@ -90,9 +90,15 @@ struct clk_osm {
 
 static const unsigned long osm_freq_min_normal[] = {
 	[0] = 300000000UL,
+#ifdef CONFIG_E404_LOWMIN
+	[1] = 300000000UL,
+	[2] = 710400000UL,
+	[3] = 825600000UL,
+#else
 	[1] = 1171200000UL,
 	[2] = 825600000UL,
 	[3] = 844800000UL,
+#endif
 };
 
 static const unsigned long osm_freq_max_normal[] = {
@@ -104,9 +110,15 @@ static const unsigned long osm_freq_max_normal[] = {
 
 static const unsigned long osm_freq_min_eff[] = {
 	[0] = 300000000UL,
+#ifdef CONFIG_E404_LOWMIN
+	[1] = 300000000UL,
+	[2] = 710400000UL,
+	[3] = 825600000UL,
+#else
 	[1] = 1171200000UL,
 	[2] = 825600000UL,
 	[3] = 844800000UL,
+#endif
 };
 
 static const unsigned long osm_freq_max_eff[] = {
@@ -118,28 +130,47 @@ static const unsigned long osm_freq_max_eff[] = {
 
 #ifdef CONFIG_E404_ATTRIBUTES
 static const unsigned int e404_little_freqs_eff[] = {
+#ifdef CONFIG_E404_LOWMIN
+300000, 403200, 499200, 614400, 710400, 825600, 940800, 1056000,
+#endif
 1171200, 1344000, 1420800, 1612800, 1708800,
 };
 static const unsigned int e404_big_freqs_eff[] = {
+#ifdef CONFIG_E404_LOWMIN
+710400,
+#endif
 825600, 940800, 1056000, 1171200, 1382400,
 1478400, 1574400, 1670400, 1766400, 1862400, 1958400, 
 2054400, 2150400, 2246400,
 };
 static const unsigned int e404_prime_freqs_eff[] = {
+#ifdef CONFIG_E404_LOWMIN
+825600,
+#endif
 844800, 960000, 1075200, 1190400, 1401600,
 1516800, 1632000, 1747200, 1862400, 1977600, 2073600,
 2265600, 2361600, 2457600, 2553600,
 };
 static const unsigned int e404_little_freqs_def[] = {
+#ifdef CONFIG_E404_LOWMIN
+300000, 403200, 499200, 518400, 576000, 614400, 672000, 710400,
+768000, 825600, 844800, 940800, 1036800, 1056000,
+#endif
 1171200, 1248000, 1344000, 1420800, 1516800,
 1612800, 1708800, 1804800,
 };
 static const unsigned int e404_big_freqs_def[] = {
+#ifdef CONFIG_E404_LOWMIN
+710400,
+#endif
 825600, 940800, 1056000, 1171200, 1382400,
 1478400, 1574400, 1670400, 1766400, 1862400, 1958400, 
 2054400, 2150400, 2246400, 2419200,
 };
 static const unsigned int e404_prime_freqs_def[] = {
+#ifdef CONFIG_E404_LOWMIN
+825600,
+#endif
 844800, 960000, 1075200, 1190400, 1305600, 1401600,
 1516800, 1632000, 1747200, 1862400, 1977600, 2073600,
 2169600, 2265600, 2361600, 2457600, 2553600, 2649600,
@@ -217,6 +248,15 @@ static bool e404_freq_is_valid(unsigned int cpu, unsigned int freq_khz)
 /* pointers, selected at probe time */
 static const unsigned long *osm_freq_min;
 static const unsigned long *osm_freq_max;
+
+/* SanREmore: default per-cluster max frequency (kHz) per profile.
+ * index: [sanre_prof][cluster 1..3 - 1] ; 0 = no cap. Soft cap: userspace may raise it.
+ */
+static const unsigned int sanre_cap_khz[3][3] = {
+	{ 0, 0, 0 },
+	{ 1516800, 1766400, 1862400 },	/* 1 = Daily */
+	{ 1612800, 2054400, 2361600 },	/* 2 = Balance */
+};
 static inline struct clk_osm *to_clk_osm(struct clk_hw *_hw)
 {
 	return container_of(_hw, struct clk_osm, hw);
@@ -985,6 +1025,16 @@ static int osm_cpufreq_cpu_init(struct cpufreq_policy *policy)
 	policy->dvfs_possible_from_any_cpu = true;
 	policy->fast_switch_possible = true;
 	policy->driver_data = c;
+
+	if (sanre_prof >= 1 && sanre_prof <= 2 &&
+	    parent->cluster_num >= 1 && parent->cluster_num <= 3) {
+		unsigned int cap = sanre_cap_khz[sanre_prof][parent->cluster_num - 1];
+
+		if (cap && cap < policy->max) {
+			policy->max = cap;
+			pr_info("sanre: cpu%u default max %u kHz\n", policy->cpu, cap);
+		}
+	}
 
 	{
 		unsigned int cpu, max_idx = 0;

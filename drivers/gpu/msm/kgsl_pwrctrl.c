@@ -22,6 +22,7 @@
 #include <linux/msm_adreno_devfreq.h>
 #include <linux/of_device.h>
 #include <linux/thermal.h>
+#include <linux/e404_attributes.h>
 
 #include "kgsl.h"
 #include "kgsl_pwrscale.h"
@@ -2274,6 +2275,9 @@ static bool pwrlevel_uses_ib(struct msm_bus_scale_pdata *bus_scale_table,
 		return false;
 }
 
+
+static unsigned int sanre_gpumin_mhz;
+
 int kgsl_pwrctrl_init(struct kgsl_device *device)
 {
 	int i, k, m, n = 0, result, freq;
@@ -2319,6 +2323,17 @@ int kgsl_pwrctrl_init(struct kgsl_device *device)
 
 	pwr->max_pwrlevel = 0;
 	pwr->min_pwrlevel = pwr->num_pwrlevels - 2;
+	sanre_gpumin_mhz = (sanre_prof == 1) ? 257 : (sanre_prof == 2) ? 180 : 0;
+	if (sanre_gpumin_mhz) {
+		int lv;
+
+		/* lowest allowed level whose frequency is >= requested floor */
+		for (lv = pwr->num_pwrlevels - 2; lv > 0; lv--)
+			if (pwr->pwrlevels[lv].gpu_freq >=
+					sanre_gpumin_mhz * 1000000U)
+				break;
+		pwr->min_pwrlevel = lv;
+	}
 	pwr->thermal_pwrlevel = 0;
 	pwr->thermal_pwrlevel_floor = pwr->min_pwrlevel;
 

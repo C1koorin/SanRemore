@@ -1505,8 +1505,10 @@ static int dsi_panel_parse_dfps_caps(struct dsi_panel *panel)
         	   dfps_caps->dfps_list_len * sizeof(u32));
     	dfps_caps->dfps_support = true;
 	} else if (e404_data.dtbo_type == 2) {
-		static const u32 e404_dfps_miui[] = { 121, 120, 100, 90, 75, 60, 50, 30 };
-		dfps_caps->dfps_list_len = ARRAY_SIZE(e404_dfps_miui);
+		static const u32 e404_dfps_miui_130[] = { 130, 120, 100, 90, 75, 60, 50, 30 };
+		static const u32 e404_dfps_miui_def[] = { 121, 120, 100, 90, 75, 60, 50, 30 };
+		const u32 *e404_dfps_miui = e404_data.dtbo130 ? e404_dfps_miui_130 : e404_dfps_miui_def;
+		dfps_caps->dfps_list_len = ARRAY_SIZE(e404_dfps_miui_def);
 		dfps_caps->dfps_list = kcalloc(dfps_caps->dfps_list_len,
 					       sizeof(u32), GFP_KERNEL);
 		if (!dfps_caps->dfps_list) {
